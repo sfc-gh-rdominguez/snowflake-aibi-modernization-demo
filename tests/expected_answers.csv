@@ -1,7 +1,7 @@
-question_id,answer
-ai_adoption,37.4
-mau,3574
-new_users,304
-peak_hour,13
-stickiness,16.2
-top_plan,Free
+question_id,question,answer
+ai_adoption,What percentage of November 2026 monthly active users used the AI assistant?,37.4
+mau,How many monthly active users did we have in November 2026?,3574
+new_users,How many users were active for the first time in November 2026?,304
+peak_hour,Which hour of the day has the most events on weekdays?,13
+stickiness,"What was DAU/MAU stickiness in November 2026, as a percentage?",16.2
+top_plan,Which plan had the most monthly active users in November 2026?,Free

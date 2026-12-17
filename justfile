@@ -7,7 +7,7 @@ default:
 
 # Preflight: local tools and Snowflake reachability
 doctor connection="demo":
-  @rc=0; for t in snow cortex jq gh openssl; do command -v $t >/dev/null && echo "✓ $t" || { echo "✗ $t missing"; rc=1; }; done; exit $rc
+  @rc=0; for t in snow cortex jq gh openssl uv; do command -v $t >/dev/null && echo "✓ $t" || { echo "✗ $t missing"; rc=1; }; done; exit $rc
   @snow sql -c {{connection}} -q "SELECT CURRENT_ACCOUNT()" >/dev/null 2>&1 && echo "✓ Snowflake reachable via '{{connection}}'" || { echo "✗ cannot reach Snowflake via '{{connection}}' (VPN? connection name?)"; exit 1; }
 
 # Roles, warehouse, databases, viewer persona and CI deployer user (safe to re-run)
@@ -37,6 +37,22 @@ gh-secrets connection="demo": keypair
   @gh secret set SNOWFLAKE_PRIVATE_KEY < keys/deployer.p8
   @echo "✓ GitHub secrets set"
 
+# Semantic view over the marts in <db>.ANALYTICS
+sv connection="demo" db="ACTIVITY_DEMO_PROD":
+  @snow sql -c {{connection}} -f sql/40_semantic/user_activity_sv.sql -D db={{db}} >/dev/null && echo "✓ {{db}}.ANALYTICS.USER_ACTIVITY_SV"
+
+# Write .env so ask/check sign in as the deployer with its key pair (.env is gitignored)
+env connection="demo": keypair
+  @printf 'SNOWFLAKE_ACCOUNT=%s\nSNOWFLAKE_USER=ACTIVITY_DEMO_DEPLOYER\nSNOWFLAKE_PRIVATE_KEY_FILE=keys/deployer.p8\n' "$(snow sql -c {{connection}} -q "SELECT CURRENT_ORGANIZATION_NAME() || '-' || CURRENT_ACCOUNT_NAME() AS A" --format json | jq -r '.[0].A')" > .env && echo "✓ .env"
+
+# Ask Cortex Analyst a question against the semantic view
+ask question db="ACTIVITY_DEMO_PROD":
+  @uv run -q scripts/analyst.py ask {{db}}.ANALYTICS.USER_ACTIVITY_SV "{{question}}"
+
+# Ask every demo question through Cortex Analyst and compare with tests/expected_answers.csv
+check db="ACTIVITY_DEMO_PROD":
+  @uv run -q scripts/analyst.py check {{db}}.ANALYTICS.USER_ACTIVITY_SV tests/expected_answers.csv
+
 # Remove every Snowflake object the demo created
 [confirm("Drop ACTIVITY_DEMO_* databases, warehouse, users and roles? [y/N]")]
 teardown connection="demo":
@@ -53,4 +69,4 @@ build connection="demo" db="ACTIVITY_DEMO_PROD":
 
 # Hand-written answers from the marts, compared with tests/expected_answers.csv
 answers connection="demo" db="ACTIVITY_DEMO_PROD":
-  @diff <(tail -n +2 tests/expected_answers.csv) <(snow sql -c {{connection}} -f tests/expected_answers.sql -D db={{db}} --format json | jq -r '.[-1][] | "\(.QUESTION_ID),\(.ANSWER)"') && echo "✓ expected answers match in {{db}}"
+  @diff <(tail -n +2 tests/expected_answers.csv | sed -E 's/^([^,]+),.*,([^,]+)$/\1,\2/') <(snow sql -c {{connection}} -f tests/expected_answers.sql -D db={{db}} --format json | jq -r '.[-1][] | "\(.QUESTION_ID),\(.ANSWER)"') && echo "✓ expected answers match in {{db}}"

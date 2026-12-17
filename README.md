@@ -19,6 +19,14 @@ just teardown <connection> # drop every demo object
 
 `<connection>` is a Snowflake CLI connection name and defaults to `demo`.
 
+`just ask` and `just check` call Cortex Analyst over REST as `ACTIVITY_DEMO_DEPLOYER` with its key pair, so they work
+the same way locally and in CI. `just env <connection>` writes the `.env` they read. They need [uv](https://docs.astral.sh/uv/).
+
+```sh
+just ask "What was MAU by region in October 2026?"
+just check                 # every demo question vs tests/expected_answers.csv
+```
+
 ## Roles and grants
 
 | Role | Holds | Can |
@@ -39,10 +47,11 @@ sql/10_raw_data/      synthetic source tables in RAW
 sql/25_env_refresh/   zero-copy clone of RAW into a target database
 sql/30_cicd/          deployer service user, grants, preview provisioning and reaper
 sql/99_teardown/      drops every demo object
-dbt/                  staging models, fct_/dim_ marts, semantic view
+sql/40_semantic/      USER_ACTIVITY_SV semantic view and its verified queries
+dbt/                  staging models and fct_/dim_ marts (dbt Projects on Snowflake)
 dashboards/           .dash dashboard files
 mcp/                  Snowflake-managed MCP server spec
-scripts/              helper scripts called by the justfile
+scripts/              helper scripts called by the justfile (analyst.py: Cortex Analyst over REST)
 tests/                expected answers for every demo question
 .github/workflows/    PR preview, teardown, staging deploy, prod promotion
 ```
