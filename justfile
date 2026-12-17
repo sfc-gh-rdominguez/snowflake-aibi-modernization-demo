@@ -1,4 +1,5 @@
 set dotenv-load := true
+set shell := ["bash", "-uc"]
 
 # List recipes
 default:
@@ -40,3 +41,16 @@ gh-secrets connection="demo": keypair
 [confirm("Drop ACTIVITY_DEMO_* databases, warehouse, users and roles? [y/N]")]
 teardown connection="demo":
   @snow sql -c {{connection}} -f sql/99_teardown/teardown.sql >/dev/null && echo "✓ teardown"
+
+# Synthetic source tables in <db>.RAW (deterministic; safe to re-run)
+seed connection="demo" db="ACTIVITY_DEMO_PROD":
+  @snow sql -c {{connection}} -f sql/10_raw_data/01_seed.sql -D db={{db}} >/dev/null && echo "✓ seeded {{db}}.RAW"
+
+# Deploy the dbt project to <db>.ANALYTICS and run dbt build (models and tests) inside Snowflake
+build connection="demo" db="ACTIVITY_DEMO_PROD":
+  @snow dbt deploy -c {{connection}} --role ACTIVITY_DEMO_ADMIN --source dbt --install-local-deps {{db}}.ANALYTICS.USER_ACTIVITY_DBT >/dev/null && echo "✓ dbt project deployed to {{db}}.ANALYTICS"
+  @snow dbt execute -c {{connection}} --role ACTIVITY_DEMO_ADMIN --warehouse ACTIVITY_DEMO_WH --env-vars '{"DBT_DATABASE": "{{db}}"}' {{db}}.ANALYTICS.USER_ACTIVITY_DBT build | grep -E '^.{10}Done\. ' || { echo "✗ dbt build failed"; exit 1; }
+
+# Hand-written answers from the marts, compared with tests/expected_answers.csv
+answers connection="demo" db="ACTIVITY_DEMO_PROD":
+  @diff <(tail -n +2 tests/expected_answers.csv) <(snow sql -c {{connection}} -f tests/expected_answers.sql -D db={{db}} --format json | jq -r '.[-1][] | "\(.QUESTION_ID),\(.ANSWER)"') && echo "✓ expected answers match in {{db}}"

@@ -1,0 +1,58 @@
+version: 2
+
+models:
+  - name: dim_account
+    description: One row per customer account.
+    columns:
+      - name: account_id
+        tests: [unique, not_null]
+      - name: plan
+        tests:
+          - accepted_values:
+              values: ["Free", "Team", "Enterprise"]
+
+  - name: dim_user
+    description: One row per user.
+    columns:
+      - name: user_id
+        tests: [unique, not_null]
+      - name: account_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_account')
+              field: account_id
+
+  - name: dim_date
+    description: One row per calendar day, 2024 through 2026.
+    columns:
+      - name: date_day
+        tests: [unique, not_null]
+
+  - name: fct_events
+    description: One row per product event.
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: user_id
+        tests:
+          - relationships:
+              to: ref('dim_user')
+              field: user_id
+      - name: event_date
+        tests:
+          - relationships:
+              to: ref('dim_date')
+              field: date_day
+      - name: event_type
+        tests:
+          - accepted_values:
+              values: ["login", "view_dashboard", "run_query", "create_report", "share_report", "export_data", "ask_ai"]
+
+  - name: fct_user_activity_daily
+    description: One row per user per active day.
+    columns:
+      - name: user_id
+        tests: [not_null]
+      - name: activity_date
+        tests: [not_null]

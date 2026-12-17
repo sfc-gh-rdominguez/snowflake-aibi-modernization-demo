@@ -1,0 +1,13 @@
+name: user_activity
+version: "1.0.0"
+profile: user_activity
+
+model-paths: ["models"]
+target-path: target
+
+models:
+  user_activity:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

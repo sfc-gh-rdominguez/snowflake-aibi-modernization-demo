@@ -1,0 +1,14 @@
+# dbt Projects on Snowflake run as the calling user; account, user and password are not used.
+# DBT_DATABASE picks the environment database (ACTIVITY_DEMO_PROD, _STAGING or _PR_<n>).
+user_activity:
+  target: env
+  outputs:
+    env:
+      type: snowflake
+      account: ""
+      user: ""
+      role: ACTIVITY_DEMO_ADMIN
+      warehouse: ACTIVITY_DEMO_WH
+      database: "{{ env_var('DBT_DATABASE', 'ACTIVITY_DEMO_STAGING') }}"
+      schema: ANALYTICS
+      threads: 4
