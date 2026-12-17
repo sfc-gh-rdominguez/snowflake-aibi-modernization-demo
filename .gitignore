@@ -1,0 +1,9 @@
+.planning/
+.cortex/
+keys/
+.env
+build/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+.DS_Store
