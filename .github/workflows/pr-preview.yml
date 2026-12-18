@@ -1,0 +1,51 @@
+# Every PR gets its own environment: ACTIVITY_DEMO_PR_<n> with RAW cloned from prod, dbt, the semantic view, the
+# MCP server, and a preview dashboard, then the same checks as `just ci`. The PR comment links the preview dashboard.
+name: PR preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+  SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+  PR: ${{ github.event.pull_request.number }}
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Validate the dashboard spec
+        run: just dash-validate
+
+      - name: Build the preview environment and publish its dashboard
+        id: preview
+        run: |
+          just preview ci "$PR" | tee preview.log
+          echo "url=$(grep -o 'https://app.snowflake.com/[^ ]*' preview.log | tail -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Checks
+        run: just ci ci "ACTIVITY_DEMO_PR_$PR"
+
+      - name: Comment the preview link
+        if: always() && steps.preview.outputs.url != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.preview.outputs.url }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          body="**Preview** for $(git rev-parse --short "${{ github.event.pull_request.head.sha }}"): [Monthly Active Users (PR $PR)]($URL) reading \`ACTIVITY_DEMO_PR_$PR\`. Checks: $OUTCOME."
+          gh pr comment "$PR" --edit-last --body "$body" || gh pr comment "$PR" --body "$body"

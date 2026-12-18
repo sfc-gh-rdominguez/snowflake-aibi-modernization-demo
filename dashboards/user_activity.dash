@@ -811,7 +811,5 @@
         }
       ]
     }
-  ],
-  "siArtifactId": "128aac57-3465-4c8a-9e4b-e20d7057efa8",
-  "siArtifactIdempotencyKey": "dash-2d7c4d0b-6837-48ad-b033-62713cb968db"
+  ]
 }

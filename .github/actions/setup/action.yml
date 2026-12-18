@@ -1,0 +1,19 @@
+name: Set up demo tooling
+description: just, uv, Snowflake CLI, Cortex Code CLI, and a "ci" Snowflake connection for the deployer service user
+
+runs:
+  using: composite
+  steps:
+    - uses: extractions/setup-just@v2
+    - uses: astral-sh/setup-uv@v5
+    - name: Install Snowflake CLI and Cortex Code CLI
+      shell: bash
+      run: |
+        uv tool install snowflake-cli
+        curl -LsS https://ai.snowflake.com/static/cc-scripts/install.sh | sh
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+    - name: Write the ci connection
+      shell: bash
+      run: |
+        echo "SNOWFLAKE_HOME=$RUNNER_TEMP/snowflake" >> "$GITHUB_ENV"
+        SNOWFLAKE_HOME="$RUNNER_TEMP/snowflake" scripts/ci_connection.sh

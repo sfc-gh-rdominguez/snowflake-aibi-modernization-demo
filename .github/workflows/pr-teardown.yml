@@ -1,0 +1,24 @@
+# Closing a PR (merged or not) drops ACTIVITY_DEMO_PR_<n> and deletes its preview dashboard.
+# The PREVIEW_REAPER task catches any preview database this misses.
+name: PR teardown
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+  SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+
+jobs:
+  teardown:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: just preview-down ci ${{ github.event.pull_request.number }}

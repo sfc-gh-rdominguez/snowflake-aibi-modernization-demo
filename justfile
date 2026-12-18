@@ -55,11 +55,27 @@ check db="ACTIVITY_DEMO_PROD":
 
 # Validate every dashboard against the Snowsight dashboard spec
 dash-validate:
+  @command -v cortex >/dev/null || { echo "• cortex CLI not installed; skipping dashboard validation"; exit 0; }
   @for f in dashboards/*.dash; do CORTEX_CODE_EXPERIMENTAL_FEATURES='{"dashboard":true}' cortex dashboard validate "$f" --json --strict >/dev/null && echo "✓ $f" || { CORTEX_CODE_EXPERIMENTAL_FEATURES='{"dashboard":true}' cortex dashboard validate "$f" --json --strict; exit 1; }; done
 
-# Publish the dashboard and share it with ACTIVITY_DEMO_VIEWER. Needs a browser-auth connection; re-publishing keeps the link
-dash-publish connection:
-  @cortex artifact publish dashboards/user_activity.dash -c {{connection}} --grant-role ACTIVITY_DEMO_VIEWER --json | jq -r '.url // .artifact_url // .'
+# Headless: PUT the rendered .dash into the DASHBOARDS workspace, then create or update the artifact over REST as
+# the deployer (stable client key per env, so the link never changes) and share it with ACTIVITY_DEMO_VIEWER.
+# Publish one environment's dashboard (prod, staging or pr-<n>), headlessly; same link every time
+dash-publish connection env="prod":
+  @db=$(just _env-db {{env}}); label=$(just _env-label {{env}}); f=$(scripts/render_dash.sh dashboards/user_activity.dash "$db" "$label") && \
+    snow sql -c {{connection}} --role ACTIVITY_DEMO_ADMIN -q "PUT 'file://$PWD/$f' 'snow://workspace/ACTIVITY_DEMO_PROD.PUBLIC.DASHBOARDS/versions/live/{{env}}/' AUTO_COMPRESS = FALSE OVERWRITE = TRUE" >/dev/null && \
+    uv run -q scripts/publish_dash.py publish {{env}} "$f" ACTIVITY_DEMO_PROD.PUBLIC.DASHBOARDS {{env}}/user_activity.dash
+
+# Delete one environment's dashboard artifact
+dash-delete env:
+  @uv run -q scripts/publish_dash.py delete {{env}}
+
+# prod -> ACTIVITY_DEMO_PROD, staging -> ACTIVITY_DEMO_STAGING, pr-12 -> ACTIVITY_DEMO_PR_12
+_env-db env:
+  @case {{env}} in prod) echo ACTIVITY_DEMO_PROD;; staging) echo ACTIVITY_DEMO_STAGING;; pr-*) echo ACTIVITY_DEMO_PR_$(echo {{env}} | cut -d- -f2);; *) echo "unknown env {{env}}" >&2; exit 1;; esac
+
+_env-label env:
+  @case {{env}} in prod) echo "";; staging) echo staging;; pr-*) echo "PR $(echo {{env}} | cut -d- -f2)";; esac
 
 # Managed MCP server over the semantic view, with USAGE for ACTIVITY_DEMO_VIEWER
 mcp connection="demo" db="ACTIVITY_DEMO_PROD":
@@ -79,9 +95,31 @@ mcp-oauth connection="demo" db="ACTIVITY_DEMO_PROD":
   @echo "URL:    $(uv run -q python -c 'import sys; sys.path.insert(0, "scripts"); from sf_auth import HOST; print(HOST)')/api/v2/databases/{{db}}/schemas/ANALYTICS/mcp-servers/USER_ACTIVITY_MCP"
   @snow sql -c {{connection}} --role ACCOUNTADMIN -q "SELECT PARSE_JSON(SYSTEM\$SHOW_OAUTH_CLIENT_SECRETS('ACTIVITY_DEMO_MCP_OAUTH')) AS S" --format json | jq -r '.[0].S | fromjson | "Client: \(.OAUTH_CLIENT_ID)\nSecret: \(.OAUTH_CLIENT_SECRET)"'
 
+# PR preview: transient ACTIVITY_DEMO_PR_<n>, RAW cloned from prod, dbt, semantic view and MCP server built inside it
+preview connection pr:
+  @snow sql -c {{connection}} -f sql/30_cicd/provision_preview.sql -D db=ACTIVITY_DEMO_PR_{{pr}} >/dev/null && echo "✓ ACTIVITY_DEMO_PR_{{pr}} provisioned"
+  @snow sql -c {{connection}} -f sql/25_env_refresh/clone_raw.sql -D db=ACTIVITY_DEMO_PR_{{pr}} >/dev/null && echo "✓ RAW cloned from ACTIVITY_DEMO_PROD"
+  @just build {{connection}} ACTIVITY_DEMO_PR_{{pr}}
+  @just sv {{connection}} ACTIVITY_DEMO_PR_{{pr}}
+  @just mcp {{connection}} ACTIVITY_DEMO_PR_{{pr}}
+  @just dash-publish {{connection}} pr-{{pr}}
+
+# Drop a PR preview database and its dashboard
+preview-down connection pr:
+  @just dash-delete pr-{{pr}}
+  @snow sql -c {{connection}} --role ACTIVITY_DEMO_ADMIN -q "DROP DATABASE IF EXISTS ACTIVITY_DEMO_PR_{{pr}}" >/dev/null && echo "✓ dropped ACTIVITY_DEMO_PR_{{pr}}"
+
+# The PR checks, against one environment: expected answers, Cortex Analyst, MCP tools, dashboard spec
+ci connection db:
+  @just answers {{connection}} {{db}}
+  @just check {{db}}
+  @just mcp-tools {{db}}
+  @just dash-validate
+
 # Remove every Snowflake object the demo created
 [confirm("Drop ACTIVITY_DEMO_* databases, warehouse, users and roles? [y/N]")]
 teardown connection="demo":
+  @for e in prod staging; do just dash-delete $e || true; done
   @snow sql -c {{connection}} -f sql/99_teardown/teardown.sql >/dev/null && echo "✓ teardown"
 
 # Synthetic source tables in <db>.RAW (deterministic; safe to re-run)

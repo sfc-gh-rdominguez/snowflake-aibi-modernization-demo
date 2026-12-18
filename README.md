@@ -35,13 +35,36 @@ other tiles), a weekday-by-hour activity heatmap, feature usage, and the most ac
 picker and plan and region filters apply to every tile.
 
 ```sh
-just dash-validate                     # cortex dashboard validate --strict
-just dash-publish <browser-connection> # publish and share with ACTIVITY_DEMO_VIEWER; same link on re-publish
+just dash-validate                       # cortex dashboard validate --strict
+just dash-publish <connection> [env]     # env: prod (default), staging or pr-<n>; same link on every publish
 ```
 
-`cortex artifact publish` signs in with your browser, so `dash-publish` needs a connection that uses
-`authenticator = externalbrowser`. Queries name `ACTIVITY_DEMO_PROD`; `scripts/render_dash.sh` writes a copy that
-reads another environment's database.
+Publishing is headless, so CI does it on every deploy. `dash-publish` renders a copy of the `.dash` that reads the
+environment's database, PUTs it into the `ACTIVITY_DEMO_PROD.PUBLIC.DASHBOARDS` workspace, and creates or updates the
+artifact over the Snowflake artifacts REST API as `ACTIVITY_DEMO_DEPLOYER` with its key pair
+(`scripts/publish_dash.py`). Each environment has a stable client key, so a re-publish replaces the content in place:
+same artifact, same link, same grants. The committed `.dash` therefore carries no artifact ID.
+
+## Pull requests
+
+Every pull request gets its own environment, built and checked by `.github/workflows/pr-preview.yml`:
+
+1. `ACTIVITY_DEMO_PR_<n>`, a transient database, with `RAW` zero-copy cloned from prod
+2. dbt build, the semantic view and the MCP server, all inside that database
+3. a preview dashboard, "Monthly Active Users (PR <n>)", linked in a PR comment
+4. `just ci`: expected answers, every demo question through Cortex Analyst, MCP `tools/list`, dashboard spec
+
+Closing the PR drops the database and deletes the preview dashboard (`pr-teardown.yml`). The daily
+`PREVIEW_REAPER` task drops any preview database older than three days that a teardown missed.
+
+```sh
+just preview <connection> <n>        # what the workflow runs
+just ci <connection> ACTIVITY_DEMO_PR_<n>
+just preview-down <connection> <n>
+```
+
+CI signs in as `ACTIVITY_DEMO_DEPLOYER` from the `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER` and `SNOWFLAKE_PRIVATE_KEY`
+repository secrets (`just gh-secrets`); `scripts/ci_connection.sh` turns them into a `ci` Snowflake CLI connection.
 
 ## Same answer in Claude Code (managed MCP)
 
@@ -82,8 +105,8 @@ runs the SQL it returns with `sql-exec`, and gets the number on the tile. The se
 ```
 sql/00_foundation/    roles, warehouse, databases
 sql/10_raw_data/      synthetic source tables in RAW
-sql/25_env_refresh/   zero-copy clone of RAW into a target database
-sql/30_cicd/          deployer service user, grants, preview provisioning and reaper
+sql/25_env_refresh/   zero-copy clone of prod RAW into another environment
+sql/30_cicd/          deployer user, preview provisioning, preview reaper, dashboards workspace
 sql/99_teardown/      drops every demo object
 sql/40_semantic/      USER_ACTIVITY_SV semantic view and its verified queries
 dbt/                  staging models and fct_/dim_ marts (dbt Projects on Snowflake)
@@ -91,7 +114,7 @@ dashboards/           user_activity.dash: the Monthly Active Users dashboard, qu
 mcp/                  Snowflake-managed MCP server spec and the OAuth client for Claude Code
 scripts/              helper scripts called by the justfile (analyst.py: Cortex Analyst over REST)
 tests/                expected answers for every demo question
-.github/workflows/    PR preview, teardown, staging deploy, prod promotion
+.github/              PR preview and teardown workflows, shared setup action
 ```
 
 ## About the data
