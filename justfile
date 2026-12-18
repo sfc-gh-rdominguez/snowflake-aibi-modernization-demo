@@ -5,6 +5,7 @@ set shell := ["bash", "-uc"]
 # signs in as ACTIVITY_DEMO_DEPLOYER; that key lives only in GitHub secrets, and its network policy allows only
 # GitHub-hosted runners.
 role := env("SNOWFLAKE_ROLE", "ACTIVITY_DEMO_DEV")
+repo := "https://github.com/sfc-gh-rdominguez/snowflake-aibi-modernization-demo"
 
 # List recipes
 default:
@@ -143,6 +144,14 @@ netpolicy connection="demo":
 netpolicy-refresh connection="demo":
   @mkdir -p build && python3 scripts/refresh_gh_actions_network_policy.py > build/np.sql
   @snow sql -c {{connection}} -f build/np.sql >/dev/null && echo "✓ GitHub Actions ranges refreshed ($(grep -c 'ALTER NETWORK RULE' build/np.sql) rules)"
+
+# Open Snowsight's "Create workspace from Git repository" dialog, pre-filled for this repo (sign in with GitHub, then Create)
+workspace connection="demo":
+  @snow sql -c {{connection}} -f sql/30_cicd/06_github_integration.sql >/dev/null && echo "✓ ACTIVITY_DEMO_GITHUB"
+  @base=$(snow sql -c {{connection}} -q "SELECT LOWER(CURRENT_ORGANIZATION_NAME()) || '/' || LOWER(CURRENT_ACCOUNT_NAME()) AS A" --format json | jq -r '.[0].A') && \
+    repo=$(jq -rn --arg u "{{repo}}" '$u | @uri') && \
+    url="https://app.snowflake.com/$base/#/workspaces?action=create_workspace_from_git_repo&remoteUrl=$repo&workspaceName=activity-demo&apiIntegration=ACTIVITY_DEMO_GITHUB&authType=OAUTH" && \
+    echo "$url" && open "$url"
 
 # Snowflake OAuth client for Claude Code; prints the MCP URL, client ID and secret to paste into Claude Code
 mcp-oauth connection="demo" env="prod":

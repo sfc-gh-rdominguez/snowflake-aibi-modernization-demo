@@ -52,6 +52,14 @@ just check dev                                             # every demo question
 just down <connection>                                     # drop your environment and its dashboard
 ```
 
+## Iterate in a Git workspace
+
+`just workspace <connection>` creates the `ACTIVITY_DEMO_GITHUB` API integration (once) and opens Snowsight's
+"Create workspace from Git repository" dialog, pre-filled for this repository. Sign in with GitHub and select
+**Create**. Then create a branch, edit `dashboards/user_activity.dash` (it renders as a live dashboard; change tiles
+with CoCo or edit their SQL), commit and push, and open the pull request on GitHub. The PR preview takes it from
+there. Preview in the workspace; don't publish from it, since CI owns shared dashboards.
+
 ## Dashboard
 
 `dashboards/user_activity.dash` reads only `USER_ACTIVITY_SV`: four KPI scorecards with 12-month sparklines (MAU,
