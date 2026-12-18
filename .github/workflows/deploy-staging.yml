@@ -1,0 +1,45 @@
+# Every merge to main rebuilds staging: RAW cloned from prod, dbt, the semantic view, the MCP server and the staging
+# dashboard, then the same checks as a pull request. The staging dashboard keeps its link across deploys.
+name: Deploy staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+  SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+  SNOWFLAKE_ROLE: ACTIVITY_DEMO_ADMIN
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: just dash-validate
+
+      - name: Deploy
+        run: just deploy ci staging | tee deploy.log
+
+      - name: Checks
+        run: just ci ci staging
+
+      - name: Summary
+        run: |
+          url=$(grep -o 'https://app.snowflake.com/[^ ]*' deploy.log | tail -1)
+          echo "Staging deployed from \`${GITHUB_SHA::7}\`: [Monthly Active Users (staging)]($url)" >> "$GITHUB_STEP_SUMMARY"

@@ -98,6 +98,22 @@ mcp-ask question env="prod":
 
 # ── Bootstrap: run once by an account admin, deliberately ───────────────────────────────────────────────────────────
 
+# From an empty account: setup, data, deployer key and network policy, then CI deploys staging and asks to promote prod
+up connection="demo":
+  @just setup {{connection}}
+  @just seed {{connection}}
+  @just rotate-key {{connection}}
+  @just netpolicy {{connection}}
+  @gh workflow run deploy-staging.yml >/dev/null && echo "✓ staging deploy started"
+  @gh workflow run promote-prod.yml -f ref=main -f confirm=promote >/dev/null && echo "✓ prod promotion started: approve it in GitHub Actions (production environment)"
+  @echo "  $(gh repo view --json url -q .url)/actions"
+
+# Between rehearsals: drop your dev environment and every PR preview, then re-promote main to prod (approval needed)
+reset connection="demo":
+  @just down {{connection}} dev || true
+  @for pr in $(gh pr list --state open --json number -q '.[].number'); do echo "• closing PR $pr"; gh pr close "$pr" >/dev/null; done
+  @gh workflow run promote-prod.yml -f ref=main -f confirm=promote >/dev/null && echo "✓ prod promotion of main started: approve it in GitHub Actions"
+
 # Roles, warehouse, databases, viewer persona, deployer user, preview reaper, dashboards workspace (safe to re-run)
 setup connection="demo":
   @for f in sql/00_foundation/*.sql sql/30_cicd/0[1-3]_*.sql; do echo "• $f"; snow sql -c {{connection}} -f $f >/dev/null || exit 1; done
