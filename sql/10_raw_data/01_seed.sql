@@ -25,7 +25,7 @@ SELECT
   CASE WHEN U(n, 'plan') < 0.50 THEN 'Free' WHEN U(n, 'plan') < 0.85 THEN 'Team' ELSE 'Enterprise' END AS plan,
   CASE WHEN U(n, 'region') < 0.45 THEN 'North America' WHEN U(n, 'region') < 0.75 THEN 'EMEA'
        WHEN U(n, 'region') < 0.92 THEN 'APAC' ELSE 'LATAM' END AS region,
-  ARRAY_CONSTRUCT('Software', 'Financial Services', 'Healthcare', 'Retail', 'Manufacturing', 'Media')[FLOOR(U(n, 'industry') * 6)]::VARCHAR AS industry,
+  ARRAY_CONSTRUCT('Software', 'Financial Services', 'Healthcare', 'Retail', 'Manufacturing', 'Media')[FLOOR(U(n, 'industry') * 6)::INT]::VARCHAR AS industry,
   DATEADD(day, FLOOR(U(n, 'created') * 1000), '2024-01-01'::DATE)::TIMESTAMP_NTZ AS created_at
 FROM a;
 
@@ -45,7 +45,7 @@ SELECT
   'U' || LPAD(b.n, 5, '0') AS user_id,
   b.account_id,
   'user' || b.n || '@example.com' AS email,
-  ARRAY_CONSTRUCT('Analyst', 'Engineer', 'Manager', 'Executive', 'Admin')[FLOOR(U(b.n, 'role') * 5)]::VARCHAR AS job_role,
+  ARRAY_CONSTRUCT('Analyst', 'Engineer', 'Manager', 'Executive', 'Admin')[FLOOR(U(b.n, 'role') * 5)::INT]::VARCHAR AS job_role,
   DATEADD(minute, FLOOR(U(b.n, 'signup_min') * 1440), GREATEST(b.signup_date, a.created_at::DATE)::TIMESTAMP_NTZ) AS signup_at,
   -- About 1 in 4 users stop using the product 30–330 days after signing up
   IFF(U(b.n, 'churn') < 0.25, DATEADD(day, 30 + FLOOR(U(b.n, 'churn_day') * 300), GREATEST(b.signup_date, a.created_at::DATE)), NULL) AS churned_on
@@ -105,7 +105,7 @@ SELECT
     WHEN k = 1 THEN 'login'
     WHEN U(key, 'type') < p_ai THEN 'ask_ai'
     ELSE ARRAY_CONSTRUCT('view_dashboard', 'view_dashboard', 'run_query', 'run_query', 'run_query',
-                         'create_report', 'share_report', 'export_data')[FLOOR(U(key, 'type2') * 8)]::VARCHAR
+                         'create_report', 'share_report', 'export_data')[FLOOR(U(key, 'type2') * 8)::INT]::VARCHAR
   END AS event_type,
   CASE WHEN U(key, 'client') < 0.70 THEN 'web' WHEN U(key, 'client') < 0.90 THEN 'desktop' ELSE 'mobile' END AS client
 FROM ev;

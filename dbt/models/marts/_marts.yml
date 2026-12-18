@@ -4,16 +4,23 @@ models:
   - name: dim_account
     description: One row per customer account.
     columns:
+      - name: region
+        tests: [not_null]
+      - name: industry
+        tests: [not_null]
       - name: account_id
         tests: [unique, not_null]
       - name: plan
         tests:
+          - not_null
           - accepted_values:
               values: ["Free", "Team", "Enterprise"]
 
   - name: dim_user
     description: One row per user.
     columns:
+      - name: job_role
+        tests: [not_null]
       - name: user_id
         tests: [unique, not_null]
       - name: account_id
@@ -46,6 +53,7 @@ models:
               field: date_day
       - name: event_type
         tests:
+          - not_null
           - accepted_values:
               values: ["login", "view_dashboard", "run_query", "create_report", "share_report", "export_data", "ask_ai"]
 

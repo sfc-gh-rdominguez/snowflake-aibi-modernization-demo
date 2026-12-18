@@ -1,0 +1,817 @@
+{
+  "version": 2,
+  "title": "Monthly Active Users",
+  "variables": {
+    "report_month": {
+      "label": "Reporting month",
+      "valueType": "STRING",
+      "mode": "single_select",
+      "default_values": [
+        "2026-11-01"
+      ],
+      "options": {
+        "source": "static",
+        "values": [
+          "2026-11-01",
+          "2026-10-01",
+          "2026-09-01",
+          "2026-08-01",
+          "2026-07-01",
+          "2026-06-01",
+          "2026-05-01",
+          "2026-04-01",
+          "2026-03-01",
+          "2026-02-01",
+          "2026-01-01",
+          "2025-12-01"
+        ]
+      }
+    }
+  },
+  "filters": {
+    "plan": {
+      "label": "Plan",
+      "mode": "multi_select",
+      "valueType": "STRING",
+      "default_values": [],
+      "options": {
+        "source": "static",
+        "values": [
+          "Free",
+          "Team",
+          "Enterprise"
+        ]
+      }
+    },
+    "region": {
+      "label": "Region",
+      "mode": "multi_select",
+      "valueType": "STRING",
+      "default_values": [],
+      "options": {
+        "source": "static",
+        "values": [
+          "North America",
+          "EMEA",
+          "APAC",
+          "LATAM"
+        ]
+      }
+    }
+  },
+  "scopes": {
+    "plan_click": {}
+  },
+  "datasources": {
+    "ds-kpi-mau": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "MONTH",
+          "type": "DATE"
+        },
+        {
+          "name": "VALUE",
+          "type": "NUMBER"
+        },
+        {
+          "name": "CURRENT_VALUE",
+          "type": "NUMBER"
+        },
+        {
+          "name": "PRIOR_VALUE",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "WITH monthly AS (\n    SELECT\n        month AS MONTH,\n        AGG(active_users) AS VALUE\n    FROM ACTIVITY_DEMO_PROD.ANALYTICS.USER_ACTIVITY_SV\n    WHERE\n        {{ filter('plan') }}\n        AND {{ filter('region') }}\n        AND month <= {{ var('report_month') }}::DATE\n        AND month > DATEADD(month, -12, {{ var('report_month') }}::DATE)\n    GROUP BY\n        month\n)\nSELECT\n    MONTH,\n    VALUE,\n    MAX(IFF(MONTH = {{ var('report_month') }}::DATE, VALUE, NULL)) OVER () AS CURRENT_VALUE,\n    MAX(IFF(MONTH = DATEADD(month, -1, {{ var('report_month') }}::DATE), VALUE, NULL)) OVER () AS PRIOR_VALUE\nFROM monthly\nORDER BY\n    MONTH",
+      "filter_bindings": [
+        {
+          "filter_id": "plan"
+        },
+        {
+          "filter_id": "region"
+        }
+      ],
+      "variable_bindings": [
+        {
+          "variable_id": "report_month"
+        }
+      ]
+    },
+    "ds-kpi-stickiness": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "MONTH",
+          "type": "DATE"
+        },
+        {
+          "name": "VALUE",
+          "type": "NUMBER"
+        },
+        {
+          "name": "CURRENT_VALUE",
+          "type": "NUMBER"
+        },
+        {
+          "name": "PRIOR_VALUE",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "WITH monthly AS (\n    SELECT\n        month AS MONTH,\n        AGG(stickiness_pct) AS VALUE\n    FROM ACTIVITY_DEMO_PROD.ANALYTICS.USER_ACTIVITY_SV\n    WHERE\n        {{ filter('plan') }}\n        AND {{ filter('region') }}\n        AND month <= {{ var('report_month') }}::DATE\n        AND month > DATEADD(month, -12, {{ var('report_month') }}::DATE)\n    GROUP BY\n        month\n)\nSELECT\n    MONTH,\n    VALUE,\n    MAX(IFF(MONTH = {{ var('report_month') }}::DATE, VALUE, NULL)) OVER () AS CURRENT_VALUE,\n    MAX(IFF(MONTH = DATEADD(month, -1, {{ var('report_month') }}::DATE), VALUE, NULL)) OVER () AS PRIOR_VALUE\nFROM monthly\nORDER BY\n    MONTH",
+      "filter_bindings": [
+        {
+          "filter_id": "plan"
+        },
+        {
+          "filter_id": "region"
+        }
+      ],
+      "variable_bindings": [
+        {
+          "variable_id": "report_month"
+        }
+      ]
+    },
+    "ds-kpi-new-users": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "MONTH",
+          "type": "DATE"
+        },
+        {
+          "name": "VALUE",
+          "type": "NUMBER"
+        },
+        {
+          "name": "CURRENT_VALUE",
+          "type": "NUMBER"
+        },
+        {
+          "name": "PRIOR_VALUE",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "WITH monthly AS (\n    SELECT\n        month AS MONTH,\n        AGG(new_users) AS VALUE\n    FROM ACTIVITY_DEMO_PROD.ANALYTICS.USER_ACTIVITY_SV\n    WHERE\n        {{ filter('plan') }}\n        AND {{ filter('region') }}\n        AND month <= {{ var('report_month') }}::DATE\n        AND month > DATEADD(month, -12, {{ var('report_month') }}::DATE)\n    GROUP BY\n        month\n)\nSELECT\n    MONTH,\n    VALUE,\n    MAX(IFF(MONTH = {{ var('report_month') }}::DATE, VALUE, NULL)) OVER () AS CURRENT_VALUE,\n    MAX(IFF(MONTH = DATEADD(month, -1, {{ var('report_month') }}::DATE), VALUE, NULL)) OVER () AS PRIOR_VALUE\nFROM monthly\nORDER BY\n    MONTH",
+      "filter_bindings": [
+        {
+          "filter_id": "plan"
+        },
+        {
+          "filter_id": "region"
+        }
+      ],
+      "variable_bindings": [
+        {
+          "variable_id": "report_month"
+        }
+      ]
+    },
+    "ds-kpi-ai-adoption": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "MONTH",
+          "type": "DATE"
+        },
+        {
+          "name": "VALUE",
+          "type": "NUMBER"
+        },
+        {
+          "name": "CURRENT_VALUE",
+          "type": "NUMBER"
+        },
+        {
+          "name": "PRIOR_VALUE",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "WITH monthly AS (\n    SELECT\n        month AS MONTH,\n        AGG(ai_adoption_pct) AS VALUE\n    FROM ACTIVITY_DEMO_PROD.ANALYTICS.USER_ACTIVITY_SV\n    WHERE\n        {{ filter('plan') }}\n        AND {{ filter('region') }}\n        AND month <= {{ var('report_month') }}::DATE\n        AND month > DATEADD(month, -12, {{ var('report_month') }}::DATE)\n    GROUP BY\n        month\n)\nSELECT\n    MONTH,\n    VALUE,\n    MAX(IFF(MONTH = {{ var('report_month') }}::DATE, VALUE, NULL)) OVER () AS CURRENT_VALUE,\n    MAX(IFF(MONTH = DATEADD(month, -1, {{ var('report_month') }}::DATE), VALUE, NULL)) OVER () AS PRIOR_VALUE\nFROM monthly\nORDER BY\n    MONTH",
+      "filter_bindings": [
+        {
+          "filter_id": "plan"
+        },
+        {
+          "filter_id": "region"
+        }
+      ],
+      "variable_bindings": [
+        {
+          "variable_id": "report_month"
+        }
+      ]
+    },
+    "ds-mau-trend": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "MONTH",
+          "type": "DATE"
+        },
+        {
+          "name": "MAU",
+          "type": "NUMBER"
+        },
+        {
+          "name": "AVG_DAU",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT\n    month AS MONTH,\n    AGG(active_users) AS MAU,\n    AGG(average_dau) AS AVG_DAU\nFROM ACTIVITY_DEMO_PROD.ANALYTICS.USER_ACTIVITY_SV\nWHERE\n    {{ filter('plan') }}\n    AND {{ filter('region') }}\n    AND month <= {{ var('report_month') }}::DATE\nGROUP BY\n    month\nORDER BY\n    MONTH",
+      "filter_bindings": [
+        {
+          "filter_id": "plan"
+        },
+        {
+          "filter_id": "region"
+        }
+      ],
+      "variable_bindings": [
+        {
+          "variable_id": "report_month"
+        }
+      ]
+    },
+    "ds-mau-by-plan": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "PLAN",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "MAU",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT\n    plan AS PLAN,\n    AGG(active_users) AS MAU\nFROM ACTIVITY_DEMO_PROD.ANALYTICS.USER_ACTIVITY_SV\nWHERE\n    {{ filter('region') }}\n    AND month = {{ var('report_month') }}::DATE\nGROUP BY\n    plan\nORDER BY\n    MAU DESC",
+      "filter_bindings": [
+        {
+          "filter_id": "region"
+        }
+      ],
+      "variable_bindings": [
+        {
+          "variable_id": "report_month"
+        }
+      ]
+    },
+    "ds-activity-heatmap": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "WEEKDAY",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "HOUR",
+          "type": "NUMBER"
+        },
+        {
+          "name": "EVENTS",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT\n    day_of_week AS WEEKDAY,\n    event_hour AS HOUR,\n    AGG(event_count) AS EVENTS\nFROM ACTIVITY_DEMO_PROD.ANALYTICS.USER_ACTIVITY_SV\nWHERE\n    {{ filter('plan') }}\n    AND {{ filter('region') }}\n    AND month = {{ var('report_month') }}::DATE\nGROUP BY\n    day_of_week,\n    event_hour",
+      "filter_bindings": [
+        {
+          "filter_id": "plan"
+        },
+        {
+          "filter_id": "region"
+        }
+      ],
+      "variable_bindings": [
+        {
+          "variable_id": "report_month"
+        }
+      ]
+    },
+    "ds-feature-usage": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "FEATURE",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "EVENTS",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT\n    event_type AS FEATURE,\n    AGG(event_count) AS EVENTS\nFROM ACTIVITY_DEMO_PROD.ANALYTICS.USER_ACTIVITY_SV\nWHERE\n    {{ filter('plan') }}\n    AND {{ filter('region') }}\n    AND month = {{ var('report_month') }}::DATE\n    AND event_type != 'login'\nGROUP BY\n    event_type\nORDER BY\n    EVENTS DESC",
+      "filter_bindings": [
+        {
+          "filter_id": "plan"
+        },
+        {
+          "filter_id": "region"
+        }
+      ],
+      "variable_bindings": [
+        {
+          "variable_id": "report_month"
+        }
+      ]
+    },
+    "ds-top-accounts": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "ACCOUNT",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "PLAN",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "REGION",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "MAU",
+          "type": "NUMBER"
+        },
+        {
+          "name": "STICKINESS",
+          "type": "NUMBER"
+        },
+        {
+          "name": "AI_ADOPTION",
+          "type": "NUMBER"
+        },
+        {
+          "name": "EVENTS_PER_USER",
+          "type": "NUMBER"
+        }
+      ],
+      "sql": "SELECT\n    account_name AS ACCOUNT,\n    plan AS PLAN,\n    region AS REGION,\n    AGG(active_users) AS MAU,\n    AGG(stickiness_pct) AS STICKINESS,\n    AGG(ai_adoption_pct) AS AI_ADOPTION,\n    AGG(events_per_user) AS EVENTS_PER_USER\nFROM ACTIVITY_DEMO_PROD.ANALYTICS.USER_ACTIVITY_SV\nWHERE\n    {{ filter('plan') }}\n    AND {{ filter('region') }}\n    AND month = {{ var('report_month') }}::DATE\nGROUP BY\n    account_name,\n    plan,\n    region\nORDER BY\n    MAU DESC\nLIMIT 25",
+      "filter_bindings": [
+        {
+          "filter_id": "plan"
+        },
+        {
+          "filter_id": "region"
+        }
+      ],
+      "variable_bindings": [
+        {
+          "variable_id": "report_month"
+        }
+      ]
+    }
+  },
+  "layout": {
+    "overview": {
+      "meta": {
+        "default": true
+      },
+      "positions": {
+        "kpi-mau": {
+          "x": 0,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "kpi-stickiness": {
+          "x": 3,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "kpi-new-users": {
+          "x": 6,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "kpi-ai-adoption": {
+          "x": 9,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        "mau-trend": {
+          "x": 0,
+          "y": 2,
+          "w": 8,
+          "h": 4
+        },
+        "mau-by-plan": {
+          "x": 8,
+          "y": 2,
+          "w": 4,
+          "h": 4
+        },
+        "activity-heatmap": {
+          "x": 0,
+          "y": 6,
+          "w": 8,
+          "h": 4
+        },
+        "feature-usage": {
+          "x": 8,
+          "y": 6,
+          "w": 4,
+          "h": 4
+        },
+        "top-accounts": {
+          "x": 0,
+          "y": 10,
+          "w": 12,
+          "h": 5
+        }
+      }
+    }
+  },
+  "tabs": [
+    {
+      "tab_id": "overview",
+      "title": "Overview",
+      "tiles": [
+        {
+          "tile_id": "kpi-mau",
+          "type": "chart",
+          "title": "Monthly active users",
+          "description": "Distinct users with at least one event in the reporting month.",
+          "datasources": [
+            "ds-kpi-mau"
+          ],
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard",
+                "scorecardConfig": {
+                  "currentColumn": "CURRENT_VALUE",
+                  "labelField": "",
+                  "labelEnabled": false,
+                  "format": "decimal",
+                  "decimals": 0,
+                  "abbreviate": false,
+                  "deltaColorMode": "increasesBetter",
+                  "comparisonMode": "manual",
+                  "comparisonEnabled": true,
+                  "prevColumn": "PRIOR_VALUE",
+                  "displayFormat": "change",
+                  "useCustomCaption": true,
+                  "comparisonCaption": "vs. prior month",
+                  "sparklineEnabled": true,
+                  "seriesBucketField": "MONTH",
+                  "seriesBucketFieldType": "temporal",
+                  "seriesValueField": "VALUE",
+                  "sparklineColorMode": "fixed"
+                }
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "kpi-stickiness",
+          "type": "chart",
+          "title": "DAU/MAU stickiness",
+          "description": "Average daily active users divided by monthly active users.",
+          "datasources": [
+            "ds-kpi-stickiness"
+          ],
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard",
+                "scorecardConfig": {
+                  "currentColumn": "CURRENT_VALUE",
+                  "labelField": "",
+                  "labelEnabled": false,
+                  "format": "decimal",
+                  "decimals": 1,
+                  "abbreviate": false,
+                  "deltaColorMode": "increasesBetter",
+                  "comparisonMode": "manual",
+                  "comparisonEnabled": true,
+                  "prevColumn": "PRIOR_VALUE",
+                  "displayFormat": "change",
+                  "useCustomCaption": true,
+                  "comparisonCaption": "vs. prior month",
+                  "sparklineEnabled": true,
+                  "seriesBucketField": "MONTH",
+                  "seriesBucketFieldType": "temporal",
+                  "seriesValueField": "VALUE",
+                  "sparklineColorMode": "fixed",
+                  "suffix": "%"
+                }
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "kpi-new-users",
+          "type": "chart",
+          "title": "New active users",
+          "description": "Users whose first active day falls in the reporting month.",
+          "datasources": [
+            "ds-kpi-new-users"
+          ],
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard",
+                "scorecardConfig": {
+                  "currentColumn": "CURRENT_VALUE",
+                  "labelField": "",
+                  "labelEnabled": false,
+                  "format": "decimal",
+                  "decimals": 0,
+                  "abbreviate": false,
+                  "deltaColorMode": "increasesBetter",
+                  "comparisonMode": "manual",
+                  "comparisonEnabled": true,
+                  "prevColumn": "PRIOR_VALUE",
+                  "displayFormat": "change",
+                  "useCustomCaption": true,
+                  "comparisonCaption": "vs. prior month",
+                  "sparklineEnabled": true,
+                  "seriesBucketField": "MONTH",
+                  "seriesBucketFieldType": "temporal",
+                  "seriesValueField": "VALUE",
+                  "sparklineColorMode": "fixed"
+                }
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "kpi-ai-adoption",
+          "type": "chart",
+          "title": "AI assistant adoption",
+          "description": "Share of monthly active users who sent at least one AI assistant request.",
+          "datasources": [
+            "ds-kpi-ai-adoption"
+          ],
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard",
+                "scorecardConfig": {
+                  "currentColumn": "CURRENT_VALUE",
+                  "labelField": "",
+                  "labelEnabled": false,
+                  "format": "decimal",
+                  "decimals": 1,
+                  "abbreviate": false,
+                  "deltaColorMode": "increasesBetter",
+                  "comparisonMode": "manual",
+                  "comparisonEnabled": true,
+                  "prevColumn": "PRIOR_VALUE",
+                  "displayFormat": "change",
+                  "useCustomCaption": true,
+                  "comparisonCaption": "vs. prior month",
+                  "sparklineEnabled": true,
+                  "seriesBucketField": "MONTH",
+                  "seriesBucketFieldType": "temporal",
+                  "seriesValueField": "VALUE",
+                  "sparklineColorMode": "fixed",
+                  "suffix": "%"
+                }
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "mau-trend",
+          "type": "chart",
+          "title": "Monthly active users",
+          "scope": "plan_click",
+          "description": "MAU and average DAU by month, through the reporting month.",
+          "datasources": [
+            "ds-mau-trend"
+          ],
+          "spec": {
+            "transform": [
+              {
+                "fold": [
+                  "MAU",
+                  "AVG_DAU"
+                ],
+                "as": [
+                  "SERIES",
+                  "USERS"
+                ]
+              }
+            ],
+            "mark": "line",
+            "encoding": {
+              "x": {
+                "field": "MONTH",
+                "type": "temporal",
+                "title": "Month"
+              },
+              "y": {
+                "field": "USERS",
+                "type": "quantitative",
+                "title": "Users"
+              },
+              "color": {
+                "field": "SERIES",
+                "type": "nominal",
+                "title": ""
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "mau-by-plan",
+          "type": "chart",
+          "title": "MAU by plan (click to filter)",
+          "description": "Monthly active users by subscription plan. Click a bar to filter the trend, heatmap, feature usage and accounts.",
+          "datasources": [
+            "ds-mau-by-plan"
+          ],
+          "spec": {
+            "mark": "bar",
+            "encoding": {
+              "x": {
+                "field": "MAU",
+                "type": "quantitative",
+                "title": "MAU"
+              },
+              "y": {
+                "field": "PLAN",
+                "type": "nominal",
+                "title": "",
+                "sort": "-x"
+              }
+            }
+          },
+          "interactions": [
+            {
+              "trigger": "select",
+              "operator": "set_filter",
+              "fields": [
+                "PLAN"
+              ],
+              "targets": [
+                {
+                  "scope": "plan_click",
+                  "fields": [
+                    "PLAN"
+                  ],
+                  "filter": "plan"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tile_id": "activity-heatmap",
+          "type": "chart",
+          "title": "When people work: events by weekday and hour",
+          "scope": "plan_click",
+          "description": "Product events in the reporting month by day of week and hour of day.",
+          "datasources": [
+            "ds-activity-heatmap"
+          ],
+          "spec": {
+            "mark": "rect",
+            "encoding": {
+              "x": {
+                "field": "HOUR",
+                "type": "ordinal",
+                "title": "Hour of day"
+              },
+              "y": {
+                "field": "WEEKDAY",
+                "type": "ordinal",
+                "title": "",
+                "sort": [
+                  "Mon",
+                  "Tue",
+                  "Wed",
+                  "Thu",
+                  "Fri",
+                  "Sat",
+                  "Sun"
+                ]
+              },
+              "color": {
+                "field": "EVENTS",
+                "type": "quantitative",
+                "title": "Events",
+                "scale": {
+                  "scheme": "blues"
+                }
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "feature-usage",
+          "type": "chart",
+          "title": "Feature usage",
+          "scope": "plan_click",
+          "description": "Product events by feature in the reporting month, excluding logins.",
+          "datasources": [
+            "ds-feature-usage"
+          ],
+          "spec": {
+            "mark": "bar",
+            "encoding": {
+              "x": {
+                "field": "EVENTS",
+                "type": "quantitative",
+                "title": "Events"
+              },
+              "y": {
+                "field": "FEATURE",
+                "type": "nominal",
+                "title": "",
+                "sort": "-x"
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "top-accounts",
+          "type": "table",
+          "title": "Most active accounts",
+          "scope": "plan_click",
+          "description": "The 25 accounts with the most monthly active users in the reporting month.",
+          "datasources": [
+            "ds-top-accounts"
+          ],
+          "spec": {
+            "columns": [
+              {
+                "field": "ACCOUNT"
+              },
+              {
+                "field": "PLAN"
+              },
+              {
+                "field": "REGION"
+              },
+              {
+                "field": "MAU",
+                "format": {
+                  "number": {
+                    "precision": 0,
+                    "thousands_sep": true
+                  }
+                }
+              },
+              {
+                "field": "STICKINESS",
+                "format": {
+                  "number": {
+                    "precision": 1
+                  }
+                }
+              },
+              {
+                "field": "AI_ADOPTION",
+                "format": {
+                  "number": {
+                    "precision": 1
+                  }
+                }
+              },
+              {
+                "field": "EVENTS_PER_USER",
+                "format": {
+                  "number": {
+                    "precision": 1
+                  }
+                }
+              }
+            ],
+            "sort": [
+              {
+                "field": "MAU",
+                "direction": "desc"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "siArtifactId": "128aac57-3465-4c8a-9e4b-e20d7057efa8",
+  "siArtifactIdempotencyKey": "dash-2d7c4d0b-6837-48ad-b033-62713cb968db"
+}

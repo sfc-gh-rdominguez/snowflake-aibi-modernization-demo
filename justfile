@@ -53,6 +53,14 @@ ask question db="ACTIVITY_DEMO_PROD":
 check db="ACTIVITY_DEMO_PROD":
   @uv run -q scripts/analyst.py check {{db}}.ANALYTICS.USER_ACTIVITY_SV tests/expected_answers.csv
 
+# Validate every dashboard against the Snowsight dashboard spec
+dash-validate:
+  @for f in dashboards/*.dash; do CORTEX_CODE_EXPERIMENTAL_FEATURES='{"dashboard":true}' cortex dashboard validate "$f" --json --strict >/dev/null && echo "✓ $f" || { CORTEX_CODE_EXPERIMENTAL_FEATURES='{"dashboard":true}' cortex dashboard validate "$f" --json --strict; exit 1; }; done
+
+# Publish the dashboard and share it with ACTIVITY_DEMO_VIEWER. Needs a browser-auth connection; re-publishing keeps the link
+dash-publish connection:
+  @cortex artifact publish dashboards/user_activity.dash -c {{connection}} --grant-role ACTIVITY_DEMO_VIEWER --json | jq -r '.url // .artifact_url // .'
+
 # Remove every Snowflake object the demo created
 [confirm("Drop ACTIVITY_DEMO_* databases, warehouse, users and roles? [y/N]")]
 teardown connection="demo":

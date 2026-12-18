@@ -27,6 +27,22 @@ just ask "What was MAU by region in October 2026?"
 just check                 # every demo question vs tests/expected_answers.csv
 ```
 
+## Dashboard
+
+`dashboards/user_activity.dash` reads only `USER_ACTIVITY_SV`: four KPI scorecards with 12-month sparklines (MAU,
+DAU/MAU stickiness, new active users, AI assistant adoption), the MAU trend, MAU by plan (click a bar to filter the
+other tiles), a weekday-by-hour activity heatmap, feature usage, and the most active accounts. A reporting-month
+picker and plan and region filters apply to every tile.
+
+```sh
+just dash-validate                     # cortex dashboard validate --strict
+just dash-publish <browser-connection> # publish and share with ACTIVITY_DEMO_VIEWER; same link on re-publish
+```
+
+`cortex artifact publish` signs in with your browser, so `dash-publish` needs a connection that uses
+`authenticator = externalbrowser`. Queries name `ACTIVITY_DEMO_PROD`; `scripts/render_dash.sh` writes a copy that
+reads another environment's database.
+
 ## Roles and grants
 
 | Role | Holds | Can |
@@ -49,7 +65,7 @@ sql/30_cicd/          deployer service user, grants, preview provisioning and re
 sql/99_teardown/      drops every demo object
 sql/40_semantic/      USER_ACTIVITY_SV semantic view and its verified queries
 dbt/                  staging models and fct_/dim_ marts (dbt Projects on Snowflake)
-dashboards/           .dash dashboard files
+dashboards/           user_activity.dash: the Monthly Active Users dashboard, querying USER_ACTIVITY_SV
 mcp/                  Snowflake-managed MCP server spec
 scripts/              helper scripts called by the justfile (analyst.py: Cortex Analyst over REST)
 tests/                expected answers for every demo question
