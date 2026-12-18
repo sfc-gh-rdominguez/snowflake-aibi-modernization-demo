@@ -66,6 +66,15 @@ just preview-down <connection> <n>
 CI signs in as `ACTIVITY_DEMO_DEPLOYER` from the `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER` and `SNOWFLAKE_PRIVATE_KEY`
 repository secrets (`just gh-secrets`); `scripts/ci_connection.sh` turns them into a `ci` Snowflake CLI connection.
 
+### Network policy
+
+If the account's network policy allows only a VPN, GitHub-hosted runners are refused. `just netpolicy <connection>`
+gives the deployer its own user-level network policy, `ACTIVITY_DEMO_DEPLOYER_NETWORKS`, which replaces the account
+policy for that user only. It allows the account policy's networks (copied when you run it, so the deployer still
+works from your machine) plus GitHub's Actions runner ranges. A scoped `ACTIVITY_DEMO_NETPOLICY_ADMIN` role owns the
+policy and its rules, and `network-policy-refresh.yml` re-reads GitHub's ranges every Monday, since GitHub rotates
+them. If the account has no network policy, `just netpolicy` does nothing.
+
 ## Same answer in Claude Code (managed MCP)
 
 `USER_ACTIVITY_MCP` exposes two tools: `activity-metrics` (Cortex Analyst over `USER_ACTIVITY_SV`) and `sql-exec`.
@@ -106,7 +115,7 @@ runs the SQL it returns with `sql-exec`, and gets the number on the tile. The se
 sql/00_foundation/    roles, warehouse, databases
 sql/10_raw_data/      synthetic source tables in RAW
 sql/25_env_refresh/   zero-copy clone of prod RAW into another environment
-sql/30_cicd/          deployer user, preview provisioning, preview reaper, dashboards workspace
+sql/30_cicd/          deployer user, preview provisioning and reaper, dashboards workspace, network policy
 sql/99_teardown/      drops every demo object
 sql/40_semantic/      USER_ACTIVITY_SV semantic view and its verified queries
 dbt/                  staging models and fct_/dim_ marts (dbt Projects on Snowflake)
@@ -114,7 +123,7 @@ dashboards/           user_activity.dash: the Monthly Active Users dashboard, qu
 mcp/                  Snowflake-managed MCP server spec and the OAuth client for Claude Code
 scripts/              helper scripts called by the justfile (analyst.py: Cortex Analyst over REST)
 tests/                expected answers for every demo question
-.github/              PR preview and teardown workflows, shared setup action
+.github/              PR preview, teardown and network policy refresh workflows, shared setup action
 ```
 
 ## About the data

@@ -1,0 +1,29 @@
+# GitHub rotates its Actions runner IP ranges (about weekly). This refreshes the ACTIVITY_DEMO_DEPLOYER_NETWORKS
+# network policy so CI keeps its access to an account whose network policy allows only the VPN. Runs under the
+# scoped ACTIVITY_DEMO_NETPOLICY_ADMIN role.
+#
+# It runs from a GitHub-hosted runner, so it is mostly self-healing. If drift ever locks runners out before a
+# refresh, run `just netpolicy-refresh <connection>` from the VPN.
+name: Refresh CI network policy
+
+on:
+  schedule:
+    - cron: "17 8 * * 1"   # Mondays 08:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+  SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: just netpolicy-refresh ci

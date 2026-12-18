@@ -12,7 +12,7 @@ doctor connection="demo":
 
 # Roles, warehouse, databases, viewer persona and CI deployer user (safe to re-run)
 setup connection="demo":
-  @for f in sql/00_foundation/*.sql sql/30_cicd/0*.sql; do echo "• $f"; snow sql -c {{connection}} -f $f >/dev/null || exit 1; done
+  @for f in sql/00_foundation/*.sql sql/30_cicd/0[1-3]_*.sql; do echo "• $f"; snow sql -c {{connection}} -f $f >/dev/null || exit 1; done
   @echo "✓ setup"
 
 # SHOW GRANTS for each demo role and user
@@ -115,6 +115,20 @@ ci connection db:
   @just check {{db}}
   @just mcp-tools {{db}}
   @just dash-validate
+
+# Network policy for the deployer: the account's allowed networks plus GitHub Actions runners, then attach it
+netpolicy connection="demo":
+  @pol=$(snow sql -c {{connection}} --role ACCOUNTADMIN -q "SHOW PARAMETERS LIKE 'NETWORK_POLICY' IN ACCOUNT" --format json | jq -r '.[0].value // ""'); \
+    if [ -z "$pol" ]; then echo "• no account network policy; the deployer needs none"; exit 0; fi; \
+    ips=$(snow sql -c {{connection}} --role ACCOUNTADMIN -q "DESC NETWORK POLICY $pol" --format json | jq -r '.[] | select(.name == "ALLOWED_IP_LIST") | .value | split(",") | map("'"'"'" + . + "'"'"'") | join(", ")'); \
+    snow sql -c {{connection}} -f sql/30_cicd/04_network_policy.sql -D account_ips="$ips" >/dev/null && echo "✓ ACTIVITY_DEMO_DEPLOYER_NETWORKS has the networks allowed by $pol"
+  @just netpolicy-refresh {{connection}}
+  @snow sql -c {{connection}} -f sql/30_cicd/05_attach_network_policy.sql >/dev/null && echo "✓ attached to ACTIVITY_DEMO_DEPLOYER"
+
+# Refresh the GitHub Actions runner ranges in the deployer's network policy (weekly in CI)
+netpolicy-refresh connection="demo":
+  @mkdir -p build && python3 scripts/refresh_gh_actions_network_policy.py > build/np.sql
+  @snow sql -c {{connection}} -f build/np.sql >/dev/null && echo "✓ GitHub Actions ranges refreshed ($(grep -c 'ALTER NETWORK RULE' build/np.sql) rules)"
 
 # Remove every Snowflake object the demo created
 [confirm("Drop ACTIVITY_DEMO_* databases, warehouse, users and roles? [y/N]")]

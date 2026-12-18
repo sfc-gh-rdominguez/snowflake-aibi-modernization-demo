@@ -20,6 +20,11 @@ env:
   SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
   PR: ${{ github.event.pull_request.number }}
 
+defaults:
+  run:
+    # bash -eo pipefail, so a failure before `| tee` fails the step
+    shell: bash
+
 jobs:
   preview:
     runs-on: ubuntu-latest
