@@ -43,6 +43,28 @@ just dash-publish <browser-connection> # publish and share with ACTIVITY_DEMO_VI
 `authenticator = externalbrowser`. Queries name `ACTIVITY_DEMO_PROD`; `scripts/render_dash.sh` writes a copy that
 reads another environment's database.
 
+## Same answer in Claude Code (managed MCP)
+
+`USER_ACTIVITY_MCP` exposes two tools: `activity-metrics` (Cortex Analyst over `USER_ACTIVITY_SV`) and `sql-exec`.
+Any role with `USAGE` on the server (`ACTIVITY_DEMO_VIEWER` and above) can connect; other roles are refused.
+
+```sh
+just mcp <connection>          # create or replace the server and its grant
+just mcp-tools                 # tools/list as the deployer
+just mcp-ask "How many monthly active users did we have in November 2026?"
+just mcp-oauth <connection>    # create the OAuth client; print the server URL, client ID and secret
+```
+
+Connect Claude Code with the values `just mcp-oauth` prints. Claude Code opens a browser to sign in to Snowflake
+and receives the token on `http://localhost:8765/callback`, the redirect URI registered on `ACTIVITY_DEMO_MCP_OAUTH`:
+
+```sh
+claude mcp add --transport http --callback-port 8765 --client-id <client> --client-secret user-activity <url>
+```
+
+In Claude Code, run `/mcp` to sign in, then ask a question from a dashboard tile. Claude calls `activity-metrics`,
+runs the SQL it returns with `sql-exec`, and gets the number on the tile. The session uses your Snowflake default role.
+
 ## Roles and grants
 
 | Role | Holds | Can |
@@ -66,7 +88,7 @@ sql/99_teardown/      drops every demo object
 sql/40_semantic/      USER_ACTIVITY_SV semantic view and its verified queries
 dbt/                  staging models and fct_/dim_ marts (dbt Projects on Snowflake)
 dashboards/           user_activity.dash: the Monthly Active Users dashboard, querying USER_ACTIVITY_SV
-mcp/                  Snowflake-managed MCP server spec
+mcp/                  Snowflake-managed MCP server spec and the OAuth client for Claude Code
 scripts/              helper scripts called by the justfile (analyst.py: Cortex Analyst over REST)
 tests/                expected answers for every demo question
 .github/workflows/    PR preview, teardown, staging deploy, prod promotion

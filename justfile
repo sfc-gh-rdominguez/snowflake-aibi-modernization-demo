@@ -61,6 +61,24 @@ dash-validate:
 dash-publish connection:
   @cortex artifact publish dashboards/user_activity.dash -c {{connection}} --grant-role ACTIVITY_DEMO_VIEWER --json | jq -r '.url // .artifact_url // .'
 
+# Managed MCP server over the semantic view, with USAGE for ACTIVITY_DEMO_VIEWER
+mcp connection="demo" db="ACTIVITY_DEMO_PROD":
+  @snow sql -c {{connection}} -f mcp/mcp_server.sql -D db={{db}} >/dev/null && echo "✓ {{db}}.ANALYTICS.USER_ACTIVITY_MCP"
+
+# List the tools the MCP server exposes (tools/list, as the deployer)
+mcp-tools db="ACTIVITY_DEMO_PROD":
+  @uv run -q scripts/mcp.py tools {{db}}
+
+# Ask the MCP server's activity-metrics tool a question (tools/call, as the deployer)
+mcp-ask question db="ACTIVITY_DEMO_PROD":
+  @uv run -q scripts/mcp.py ask {{db}} "{{question}}"
+
+# Snowflake OAuth client for Claude Code; prints the MCP URL, client ID and secret to paste into Claude Code
+mcp-oauth connection="demo" db="ACTIVITY_DEMO_PROD":
+  @snow sql -c {{connection}} -f mcp/oauth_integration.sql >/dev/null
+  @echo "URL:    $(uv run -q python -c 'import sys; sys.path.insert(0, "scripts"); from sf_auth import HOST; print(HOST)')/api/v2/databases/{{db}}/schemas/ANALYTICS/mcp-servers/USER_ACTIVITY_MCP"
+  @snow sql -c {{connection}} --role ACCOUNTADMIN -q "SELECT PARSE_JSON(SYSTEM\$SHOW_OAUTH_CLIENT_SECRETS('ACTIVITY_DEMO_MCP_OAUTH')) AS S" --format json | jq -r '.[0].S | fromjson | "Client: \(.OAUTH_CLIENT_ID)\nSecret: \(.OAUTH_CLIENT_SECRET)"'
+
 # Remove every Snowflake object the demo created
 [confirm("Drop ACTIVITY_DEMO_* databases, warehouse, users and roles? [y/N]")]
 teardown connection="demo":
