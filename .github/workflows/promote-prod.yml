@@ -1,0 +1,61 @@
+# Promotes a commit on main to prod: dbt, the semantic view, the MCP server and the prod dashboard, then the same
+# checks as staging. Manual, and gated by the production environment's required reviewers. The prod dashboard keeps
+# its link and its viewers across promotions.
+name: Promote to prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit or branch to promote (must be on main)
+        default: main
+        required: true
+      confirm:
+        description: Type "promote" to confirm
+        required: true
+
+concurrency:
+  group: promote-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+  SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+  SNOWFLAKE_ROLE: ACTIVITY_DEMO_ADMIN
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prod:
+    if: inputs.confirm == 'promote'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - name: Only commits on main
+        run: git merge-base --is-ancestor HEAD origin/main || { echo "✗ $(git rev-parse --short HEAD) is not on main"; exit 1; }
+
+      - uses: ./.github/actions/setup
+      - run: just dash-validate
+
+      - name: Deploy
+        run: just deploy ci prod | tee deploy.log
+
+      - name: Checks
+        run: just ci ci prod
+
+      - name: Summary
+        run: |
+          url=$(grep -o 'https://app.snowflake.com/[^ ]*' deploy.log | tail -1)
+          echo "Prod promoted to \`$(git rev-parse --short HEAD)\`: [Monthly Active Users]($url)" >> "$GITHUB_STEP_SUMMARY"

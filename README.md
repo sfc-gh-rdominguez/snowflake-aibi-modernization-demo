@@ -85,6 +85,14 @@ recipes you do (`just deploy ci pr-<n>`, `just ci ci pr-<n>`, `just down ci pr-<
 `scripts/ci_connection.sh` turns the `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER` and `SNOWFLAKE_PRIVATE_KEY` repository
 secrets into a `ci` Snowflake CLI connection.
 
+## Staging and prod
+
+Merging to main runs `deploy-staging.yml`: `just deploy ci staging` (RAW cloned from prod, dbt, semantic view, MCP
+server, staging dashboard), then `just ci ci staging`. Prod changes only through `promote-prod.yml`, started by hand
+with a commit on main and the word `promote`. It waits for a required reviewer on the `production` environment, then
+runs `just deploy ci prod` and the same checks. Both dashboards keep their links and viewers across deploys, and prod
+`RAW` is the source data, so promotion rebuilds the models over it rather than cloning.
+
 ### Network policy
 
 If the account's network policy allows only a VPN, GitHub-hosted runners are refused. `just netpolicy <connection>`
@@ -131,10 +139,12 @@ and holds only `ACTIVITY_DEMO_VIEWER`. `just grants <connection>` prints the liv
 An account administrator runs these once, deliberately. They're the only recipes that touch account objects:
 
 ```sh
+just up <connection>           # all of the below, then CI deploys staging and asks you to approve prod
 just setup <connection>        # roles, warehouse, databases, deployer, viewer persona, reaper, dashboards workspace
 just seed <connection>         # synthetic data in ACTIVITY_DEMO_PROD.RAW
 just rotate-key <connection>   # new deployer key, straight into GitHub secrets
 just netpolicy <connection>    # the deployer's GitHub-only network policy
+just reset <connection>        # between rehearsals: your dev env, open PRs, then re-promote main to prod
 just teardown <connection>     # drop everything, including CI's dashboards (no deployer key needed)
 ```
 
@@ -152,7 +162,7 @@ dashboards/           user_activity.dash: the Monthly Active Users dashboard, qu
 mcp/                  Snowflake-managed MCP server spec and the OAuth client for Claude Code
 scripts/              helpers the justfile calls: REST clients for Cortex Analyst, MCP and artifacts
 tests/                expected answers for every demo question
-.github/              PR preview, teardown and network policy refresh workflows, shared setup action
+.github/              PR preview and teardown, staging deploy, prod promotion, network policy refresh
 ```
 
 ## About the data
