@@ -19,7 +19,7 @@ import requests
 from sf_auth import HOST, headers
 
 WAREHOUSE = os.environ.get("SNOWFLAKE_WAREHOUSE", "ACTIVITY_DEMO_WH")
-ROLE = os.environ.get("SNOWFLAKE_ROLE", "ACTIVITY_DEMO_ADMIN")
+ROLE = os.environ.get("SNOWFLAKE_ROLE", "ACTIVITY_DEMO_DEV")
 HEADERS = headers()
 
 

@@ -15,7 +15,7 @@ account = "$SNOWFLAKE_ACCOUNT"
 user = "$SNOWFLAKE_USER"
 authenticator = "SNOWFLAKE_JWT"
 private_key_file = "$SNOWFLAKE_HOME/deployer.p8"
-role = "ACTIVITY_DEMO_ADMIN"
+role = "${SNOWFLAKE_ROLE:-ACTIVITY_DEMO_ADMIN}"
 warehouse = "ACTIVITY_DEMO_WH"
 EOF
 chmod 600 "$SNOWFLAKE_HOME/config.toml"

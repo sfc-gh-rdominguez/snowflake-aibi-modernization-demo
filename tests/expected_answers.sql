@@ -2,7 +2,6 @@
 -- just answers compares this output with tests/expected_answers.csv; just check compares Cortex Analyst with it.
 -- Reporting month for every question: November 2026 (the last complete month).
 
-USE ROLE ACTIVITY_DEMO_ADMIN;
 USE WAREHOUSE ACTIVITY_DEMO_WH;
 USE SCHEMA <% db %>.ANALYTICS;
 

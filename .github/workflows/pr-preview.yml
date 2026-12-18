@@ -18,6 +18,7 @@ env:
   SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
   SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
   SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+  SNOWFLAKE_ROLE: ACTIVITY_DEMO_ADMIN
   PR: ${{ github.event.pull_request.number }}
 
 defaults:
@@ -39,11 +40,11 @@ jobs:
       - name: Build the preview environment and publish its dashboard
         id: preview
         run: |
-          just preview ci "$PR" | tee preview.log
+          just deploy ci "pr-$PR" | tee preview.log
           echo "url=$(grep -o 'https://app.snowflake.com/[^ ]*' preview.log | tail -1)" >> "$GITHUB_OUTPUT"
 
       - name: Checks
-        run: just ci ci "ACTIVITY_DEMO_PR_$PR"
+        run: just ci ci "pr-$PR"
 
       - name: Comment the preview link
         if: always() && steps.preview.outputs.url != ''

@@ -12,19 +12,44 @@ semantic view, and a CI/CD pipeline that publishes the dashboard to each environ
 ## Quick start
 
 ```sh
-just doctor <connection>   # local tools and Snowflake reachability
-just up <connection>       # every step end to end (safe to re-run)
-just teardown <connection> # drop every demo object
+just doctor <connection>     # local tools and Snowflake reachability
+just env <connection>        # .env for the REST recipes, signed in as you
+just deploy <connection>     # your own environment, ACTIVITY_DEMO_DEV_<USER>, end to end
+just ci <connection>         # the PR checks, against your environment
 ```
 
-`<connection>` is a Snowflake CLI connection name and defaults to `demo`.
+`<connection>` is a Snowflake CLI connection name and defaults to `demo`. It must use key-pair auth, since the REST
+recipes (`ask`, `check`, `mcp-tools`, `dash-publish`) sign a key-pair JWT for you. They need [uv](https://docs.astral.sh/uv/).
 
-`just ask` and `just check` call Cortex Analyst over REST as `ACTIVITY_DEMO_DEPLOYER` with its key pair, so they work
-the same way locally and in CI. `just env <connection>` writes the `.env` they read. They need [uv](https://docs.astral.sh/uv/).
+## Who deploys what
+
+Changes reach shared environments only through a pull request:
+
+| Environment | Database | Deployed by |
+|---|---|---|
+| `dev` | `ACTIVITY_DEMO_DEV_<USER>` | you, as `ACTIVITY_DEMO_DEV`, from your machine |
+| `pr-<n>` | `ACTIVITY_DEMO_PR_<n>` | CI, on every push to pull request `<n>` |
+| `staging`, `prod` | `ACTIVITY_DEMO_STAGING`, `ACTIVITY_DEMO_PROD` | CI only |
+
+- **CI is the only deployer.** It signs in as `ACTIVITY_DEMO_DEPLOYER`, the only principal that holds
+  `ACTIVITY_DEMO_ADMIN`. Its private key exists only in the `SNOWFLAKE_PRIVATE_KEY` repository secret
+  (`just rotate-key` writes it there and keeps no copy), and its network policy allows only GitHub-hosted runners, so
+  the key is useless anywhere else.
+- **Builders work as themselves.** Every local recipe runs as `ACTIVITY_DEMO_DEV` with your own identity. DEV can
+  clone prod `RAW` into its own database and build there, and it writes nothing shared.
+- **Shared dashboards belong to CI.** The deployer owns the prod, staging and preview dashboards, so a builder can
+  open them but can't replace or delete them.
+- **The recipes refuse shared targets.** `deploy`, `build`, `sv`, `mcp`, `dash-publish` and `down` stop on `prod`,
+  `staging` or `pr-<n>` unless they run in GitHub Actions. `BREAK_GLASS=1` overrides that, for an incident.
+
+Ownership and the network policy enforce this, not convention. One limit: an account administrator (`SYSADMIN`,
+`ACCOUNTADMIN`) can always reach every object, so on an account where builders hold those roles, the guard and CI
+ownership are the line, not a hard wall. Give builders `ACTIVITY_DEMO_DEV` alone where that matters.
 
 ```sh
-just ask "What was MAU by region in October 2026?"
-just check                 # every demo question vs tests/expected_answers.csv
+just ask "What was MAU by region in October 2026?"        # Cortex Analyst, as you, against prod (read-only)
+just check dev                                             # every demo question vs tests/expected_answers.csv
+just down <connection>                                     # drop your environment and its dashboard
 ```
 
 ## Dashboard
@@ -35,15 +60,15 @@ other tiles), a weekday-by-hour activity heatmap, feature usage, and the most ac
 picker and plan and region filters apply to every tile.
 
 ```sh
-just dash-validate                       # cortex dashboard validate --strict
-just dash-publish <connection> [env]     # env: prod (default), staging or pr-<n>; same link on every publish
+just dash-validate                 # cortex dashboard validate --strict
+just dash-publish <connection>     # your dev dashboard; same link on every publish
 ```
 
-Publishing is headless, so CI does it on every deploy. `dash-publish` renders a copy of the `.dash` that reads the
-environment's database, PUTs it into the `ACTIVITY_DEMO_PROD.PUBLIC.DASHBOARDS` workspace, and creates or updates the
-artifact over the Snowflake artifacts REST API as `ACTIVITY_DEMO_DEPLOYER` with its key pair
-(`scripts/publish_dash.py`). Each environment has a stable client key, so a re-publish replaces the content in place:
-same artifact, same link, same grants. The committed `.dash` therefore carries no artifact ID.
+Publishing is headless. `dash-publish` renders a copy of the `.dash` that reads the environment's database, PUTs it
+into a workspace (yours for `dev`, the shared `ACTIVITY_DEMO_PROD.PUBLIC.DASHBOARDS` for CI), and creates or updates
+the artifact over the Snowflake artifacts REST API (`scripts/publish_dash.py`). Each environment, and each builder's
+dev environment, has a stable client key, so a re-publish replaces the content in place: same artifact, same link,
+same grants. The committed `.dash` therefore carries no artifact ID.
 
 ## Pull requests
 
@@ -55,25 +80,18 @@ Every pull request gets its own environment, built and checked by `.github/workf
 4. `just ci`: expected answers, every demo question through Cortex Analyst, MCP `tools/list`, dashboard spec
 
 Closing the PR drops the database and deletes the preview dashboard (`pr-teardown.yml`). The daily
-`PREVIEW_REAPER` task drops any preview database older than three days that a teardown missed.
-
-```sh
-just preview <connection> <n>        # what the workflow runs
-just ci <connection> ACTIVITY_DEMO_PR_<n>
-just preview-down <connection> <n>
-```
-
-CI signs in as `ACTIVITY_DEMO_DEPLOYER` from the `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER` and `SNOWFLAKE_PRIVATE_KEY`
-repository secrets (`just gh-secrets`); `scripts/ci_connection.sh` turns them into a `ci` Snowflake CLI connection.
+`PREVIEW_REAPER` task drops any preview database older than three days that a teardown missed. CI runs the same
+recipes you do (`just deploy ci pr-<n>`, `just ci ci pr-<n>`, `just down ci pr-<n>`), as the deployer:
+`scripts/ci_connection.sh` turns the `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER` and `SNOWFLAKE_PRIVATE_KEY` repository
+secrets into a `ci` Snowflake CLI connection.
 
 ### Network policy
 
 If the account's network policy allows only a VPN, GitHub-hosted runners are refused. `just netpolicy <connection>`
 gives the deployer its own user-level network policy, `ACTIVITY_DEMO_DEPLOYER_NETWORKS`, which replaces the account
-policy for that user only. It allows the account policy's networks (copied when you run it, so the deployer still
-works from your machine) plus GitHub's Actions runner ranges. A scoped `ACTIVITY_DEMO_NETPOLICY_ADMIN` role owns the
-policy and its rules, and `network-policy-refresh.yml` re-reads GitHub's ranges every Monday, since GitHub rotates
-them. If the account has no network policy, `just netpolicy` does nothing.
+policy for that user only and allows GitHub's Actions runner ranges and nothing else. A scoped
+`ACTIVITY_DEMO_NETPOLICY_ADMIN` role owns the policy and its rules, and `network-policy-refresh.yml` re-reads
+GitHub's ranges every Monday, since GitHub rotates them. Builders keep using the account policy.
 
 ## Same answer in Claude Code (managed MCP)
 
@@ -81,8 +99,7 @@ them. If the account has no network policy, `just netpolicy` does nothing.
 Any role with `USAGE` on the server (`ACTIVITY_DEMO_VIEWER` and above) can connect; other roles are refused.
 
 ```sh
-just mcp <connection>          # create or replace the server and its grant
-just mcp-tools                 # tools/list as the deployer
+just mcp-tools                 # tools/list against prod, as you
 just mcp-ask "How many monthly active users did we have in November 2026?"
 just mcp-oauth <connection>    # create the OAuth client; print the server URL, client ID and secret
 ```
@@ -101,13 +118,25 @@ runs the SQL it returns with `sql-exec`, and gets the number on the tile. The se
 
 | Role | Holds | Can |
 |---|---|---|
-| `ACTIVITY_DEMO_ADMIN` | `ACTIVITY_DEMO_DEV`; granted to `SYSADMIN` and `ACTIVITY_DEMO_DEPLOYER` | Owns the warehouse and databases; creates preview databases; runs tasks |
-| `ACTIVITY_DEMO_DEV` | `ACTIVITY_DEMO_VIEWER` | Builds tables, views, semantic views and dbt projects in staging |
-| `ACTIVITY_DEMO_VIEWER` | `SNOWFLAKE.CORTEX_USER` | Uses `ACTIVITY_DEMO_WH`; reads `ANALYTICS` in prod and staging, never `RAW` |
+| `ACTIVITY_DEMO_ADMIN` | `ACTIVITY_DEMO_DEV`; granted to `SYSADMIN` and `ACTIVITY_DEMO_DEPLOYER` | Owns prod, staging, PR previews and the warehouse; runs tasks |
+| `ACTIVITY_DEMO_DEV` | `ACTIVITY_DEMO_VIEWER` | Reads prod `RAW`; creates and owns its own `ACTIVITY_DEMO_DEV_<USER>` database |
+| `ACTIVITY_DEMO_VIEWER` | `SNOWFLAKE.CORTEX_USER` | Uses `ACTIVITY_DEMO_WH`; reads `ANALYTICS` in every environment, never `RAW` |
+| `ACTIVITY_DEMO_NETPOLICY_ADMIN` | nothing | Owns the deployer's network policy and its rules |
 
-`ACTIVITY_DEMO_DEPLOYER` is a `TYPE = SERVICE` user that signs in with a key pair (`just keypair`, `just set-key`).
-`ACTIVITY_DEMO_VIEWER_USER` is the business-user persona and holds only `ACTIVITY_DEMO_VIEWER`.
-`just grants <connection>` prints the live grants.
+`ACTIVITY_DEMO_DEPLOYER` is a `TYPE = SERVICE` user for CI. `ACTIVITY_DEMO_VIEWER_USER` is the business-user persona
+and holds only `ACTIVITY_DEMO_VIEWER`. `just grants <connection>` prints the live grants.
+
+## Bootstrap
+
+An account administrator runs these once, deliberately. They're the only recipes that touch account objects:
+
+```sh
+just setup <connection>        # roles, warehouse, databases, deployer, viewer persona, reaper, dashboards workspace
+just seed <connection>         # synthetic data in ACTIVITY_DEMO_PROD.RAW
+just rotate-key <connection>   # new deployer key, straight into GitHub secrets
+just netpolicy <connection>    # the deployer's GitHub-only network policy
+just teardown <connection>     # drop everything, including CI's dashboards (no deployer key needed)
+```
 
 ## Layout
 
@@ -115,13 +144,13 @@ runs the SQL it returns with `sql-exec`, and gets the number on the tile. The se
 sql/00_foundation/    roles, warehouse, databases
 sql/10_raw_data/      synthetic source tables in RAW
 sql/25_env_refresh/   zero-copy clone of prod RAW into another environment
-sql/30_cicd/          deployer user, preview provisioning and reaper, dashboards workspace, network policy
-sql/99_teardown/      drops every demo object
+sql/30_cicd/          deployer user, environment provisioning, preview reaper, dashboards workspace, network policy
 sql/40_semantic/      USER_ACTIVITY_SV semantic view and its verified queries
+sql/99_teardown/      drops every demo object
 dbt/                  staging models and fct_/dim_ marts (dbt Projects on Snowflake)
 dashboards/           user_activity.dash: the Monthly Active Users dashboard, querying USER_ACTIVITY_SV
 mcp/                  Snowflake-managed MCP server spec and the OAuth client for Claude Code
-scripts/              helper scripts called by the justfile (analyst.py: Cortex Analyst over REST)
+scripts/              helpers the justfile calls: REST clients for Cortex Analyst, MCP and artifacts
 tests/                expected answers for every demo question
 .github/              PR preview, teardown and network policy refresh workflows, shared setup action
 ```

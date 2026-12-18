@@ -4,12 +4,13 @@
 # ///
 """Publish or delete a dashboard artifact for one environment, headlessly, as a key-pair service user.
 
-  uv run scripts/publish_dash.py publish <env> <local_dash> <workspace_fqn> <source_file> [viewer_role]
-  uv run scripts/publish_dash.py delete  <env>
+  uv run scripts/publish_dash.py publish <key> <local_dash> <workspace_fqn> <source_file> [viewer_role]
+  uv run scripts/publish_dash.py delete  <key>
 
 The .dash must already be in the workspace (just dash-publish PUTs it there). Each environment has a stable client
-key, activity-demo-<env>, so the first publish creates the artifact and every later publish replaces its content in
-place: same artifact ID, same link, same grants. Uses the Snowflake artifacts REST API that `cortex artifact publish`
+key, activity-demo-<key> (prod, staging, pr-<n>, or dev-<user>), so the first publish creates the artifact and every
+later publish replaces its content in place: same artifact ID, same link, same grants. Whoever publishes first owns
+the artifact: CI (ACTIVITY_DEMO_DEPLOYER) for shared environments, the builder for their dev dashboard. Uses the Snowflake artifacts REST API that `cortex artifact publish`
 calls; auth comes from sf_auth.py. Prints the artifact link.
 """
 

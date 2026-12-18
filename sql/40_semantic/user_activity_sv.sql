@@ -1,7 +1,6 @@
 -- USER_ACTIVITY_SV: the single governed definition of every metric the dashboard, Cortex Analyst and the
 -- managed MCP server use. Run with: snow sql -f ... -D db=<DATABASE>
 
-USE ROLE ACTIVITY_DEMO_ADMIN;
 USE WAREHOUSE ACTIVITY_DEMO_WH;
 USE SCHEMA <% db %>.ANALYTICS;
 

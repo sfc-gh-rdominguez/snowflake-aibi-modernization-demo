@@ -1,7 +1,6 @@
 -- Snowflake-managed MCP server over USER_ACTIVITY_SV. Run with: snow sql -f ... -D db=<DATABASE>
 -- CREATE OR REPLACE drops every grant on the server, so the grant lives in this same script.
 
-USE ROLE ACTIVITY_DEMO_ADMIN;
 USE SCHEMA <% db %>.ANALYTICS;
 
 CREATE OR REPLACE MCP SERVER USER_ACTIVITY_MCP

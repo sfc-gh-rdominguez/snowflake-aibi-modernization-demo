@@ -13,6 +13,7 @@ env:
   SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
   SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
   SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+  SNOWFLAKE_ROLE: ACTIVITY_DEMO_ADMIN
 
 jobs:
   teardown:
@@ -21,4 +22,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: just preview-down ci ${{ github.event.pull_request.number }}
+      - run: just down ci pr-${{ github.event.pull_request.number }}

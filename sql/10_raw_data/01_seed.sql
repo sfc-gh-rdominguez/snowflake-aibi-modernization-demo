@@ -4,7 +4,6 @@
 --   RAW.USERS     5,000 users across those accounts, with signup and (for some) churn dates
 --   RAW.EVENTS    product events from 2025-12-01 through 2026-12-16
 
-USE ROLE ACTIVITY_DEMO_ADMIN;
 USE WAREHOUSE ACTIVITY_DEMO_WH;
 USE SCHEMA <% db %>.RAW;
 

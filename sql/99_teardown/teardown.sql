@@ -1,10 +1,11 @@
--- Drops every demo object, including any leftover per-PR preview databases.
+-- Drops every demo object, including leftover per-PR preview and per-builder dev databases.
+-- Run drop_ci_dashboards.sql first (just teardown does), while ACTIVITY_DEMO_DEPLOYER still exists.
 
 USE ROLE ACCOUNTADMIN;
 
 EXECUTE IMMEDIATE $$
 DECLARE
-  c CURSOR FOR SELECT database_name FROM SNOWFLAKE.INFORMATION_SCHEMA.DATABASES WHERE database_name LIKE 'ACTIVITY_DEMO_PR^_%' ESCAPE '^';
+  c CURSOR FOR SELECT database_name FROM SNOWFLAKE.INFORMATION_SCHEMA.DATABASES WHERE database_name LIKE 'ACTIVITY_DEMO_PR^_%' ESCAPE '^' OR database_name LIKE 'ACTIVITY_DEMO_DEV^_%' ESCAPE '^';
 BEGIN
   FOR r IN c DO
     EXECUTE IMMEDIATE 'DROP DATABASE IF EXISTS ' || r.database_name;

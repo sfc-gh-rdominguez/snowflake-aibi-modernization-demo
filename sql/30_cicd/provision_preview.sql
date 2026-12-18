@@ -1,10 +1,10 @@
--- Per-PR preview environment. Run with: snow sql -f ... -D db=ACTIVITY_DEMO_PR_<n>
--- Transient: no Fail-safe, and the reaper (02_preview_reaper.sql) drops it if the PR teardown misses it.
+-- An isolated environment: ACTIVITY_DEMO_PR_<n> (CI, as ACTIVITY_DEMO_ADMIN) or ACTIVITY_DEMO_DEV_<USER> (a builder,
+-- as ACTIVITY_DEMO_DEV). Run with: snow sql -f ... -D db=<DATABASE>. Transient: no Fail-safe; the reaper
+-- (02_preview_reaper.sql) drops PR databases a teardown misses.
 
-USE ROLE ACTIVITY_DEMO_ADMIN;
 
-CREATE OR REPLACE TRANSIENT DATABASE <% db %> COMMENT = 'PR preview environment';
--- Managed access lets the owner (ACTIVITY_DEMO_ADMIN) define the future grants below without MANAGE GRANTS
+CREATE OR REPLACE TRANSIENT DATABASE <% db %> COMMENT = 'Isolated demo environment';
+-- Managed access lets the owner define the future grants below without MANAGE GRANTS
 CREATE SCHEMA <% db %>.ANALYTICS WITH MANAGED ACCESS;
 
 GRANT USAGE ON DATABASE <% db %> TO ROLE ACTIVITY_DEMO_VIEWER;
